@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto Answer - Admin Panel</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: #131a2e;
+    --field: #0d1224;
+    --border: rgba(255,255,255,0.12);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --indigo: #6366f1;
+    --violet: #8b5cf6;
+    --green: #22c55e;
+    --red: #ef4444;
+    --orange: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  input, select, textarea {
+    width: 100%;
+    background: var(--field);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--blue); }
+  button, .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(90deg, var(--indigo), var(--violet));
+    color: white; border: none; border-radius: 10px;
+    padding: 10px 16px; font-weight: 600; font-size: 0.9rem;
+    cursor: pointer; margin-right: 8px; margin-bottom: 8px;
+  }
+  button.danger { background: linear-gradient(90deg, #dc2626, #b91c1c); }
+  button.secondary { background: #334155; }
+  button.success { background: linear-gradient(90deg, #16a34a, #15803d); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 600;
+  }
+  .badge.ok { background: rgba(34,197,94,0.2); color: var(--green); }
+  .badge.bad { background: rgba(239,68,68,0.2); color: var(--red); }
+  .badge.warn { background: rgba(245,158,11,0.2); color: var(--orange); }
+  .hidden { display: none !important; }
+  #loginBox { max-width: 380px; margin: 80px auto; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 140px; }
+  .stat { text-align: center; padding: 12px; }
+  .stat .num { font-size: 1.8rem; font-weight: 700; }
+  .stat .lbl { color: var(--muted); font-size: 0.8rem; }
+  pre {
+    background: var(--field); border-radius: 10px; padding: 12px;
+    overflow-x: auto; font-size: 0.8rem; color: var(--muted);
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); border-radius: 999px; padding: 6px 14px;
+  }
+  .tab.active { background: var(--indigo); color: white; border-color: transparent; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; color: white; padding: 12px 20px; border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4); z-index: 99; opacity: 0;
+    transition: opacity 0.3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- LOGIN -->
+  <div id="loginBox" class="card">
+    <h1>Admin Panel</h1>
+    <p class="sub">Auto Answer Control Center</p>
+    <label>Username</label>
+    <input type="text" id="loginUser" placeholder="yannn_hd" autocomplete="username">
+    <label>Password</label>
+    <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+    <button onclick="doLogin()" style="width:100%;margin-top:8px">Masuk</button>
+    <p style="margin-top:16px;font-size:0.8rem;color:var(--muted)">Hanya admin yang bisa mengakses panel ini.</p>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1>Admin Panel</h1>
+        <p class="sub">Kelola akun, device & blacklist Auto Answer</p>
+      </div>
+      <button class="secondary" onclick="doLogout()">Keluar</button>
+    </div>
+
+    <div class="row" style="margin-bottom:16px">
+      <div class="card stat"><div class="num" id="statDevices">0</div><div class="lbl">Device terdaftar</div></div>
+      <div class="card stat"><div class="num" id="statBlack">0</div><div class="lbl">Blacklist</div></div>
+      <div class="card stat"><div class="num" id="statStatus">ON</div><div class="lbl">Status global</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="devices" onclick="switchTab(this)">Devices</button>
+      <button class="tab" data-tab="blacklist" onclick="switchTab(this)">Blacklist</button>
+      <button class="tab" data-tab="config" onclick="switchTab(this)">Config & Export</button>
+      <button class="tab" data-tab="logs" onclick="switchTab(this)">Log / IP</button>
+    </div>
+
+    <!-- DEVICES -->
+    <div id="tab-devices" class="card">
+      <h2>Device terdaftar</h2>
+      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">
+        Device yang sudah login. Hanya 1 device aktif yang diizinkan. Device lain akan ditolak atau bisa di-blacklist.
+      </p>
+      <div class="row">
+        <div>
+          <label>Device ID</label>
+          <input type="text" id="newDevId" placeholder="ANDROID_ID dari aplikasi">
+        </div>
+        <div>
+          <label>Catatan (opsional)</label>
+          <input type="text" id="newDevNote" placeholder="HP utama / Xiaomi ...">
+        </div>
+      </div>
+      <button class="success" onclick="addDevice()">+ Tambah / Izinkan Device</button>
+      <table id="deviceTable" style="margin-top:16px">
+        <thead><tr><th>Device ID</th><th>Catatan</th><th>Ditambahkan</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- BLACKLIST -->
+    <div id="tab-blacklist" class="card hidden">
+      <h2>Blacklist Device</h2>
+      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">
+        Device yang di-blacklist tidak bisa login meski password benar. Gunakan jika akun dibagikan ke orang lain.
+      </p>
+      <div class="row">
+        <div>
+          <label>Device ID yang akan diblokir</label>
+          <input type="text" id="newBlackId" placeholder="Device ID">
+        </div>
+        <div>
+          <label>Alasan</label>
+          <input type="text" id="newBlackReason" placeholder="Dibagikan / dicurigai">
+        </div>
+      </div>
+      <button class="danger" onclick="addBlacklist()">+ Blacklist</button>
+      <table id="blackTable" style="margin-top:16px">
+        <thead><tr><th>Device ID</th><th>Alasan</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- CONFIG -->
+    <div id="tab-config" class="card hidden">
+      <h2>Konfigurasi global</h2>
+      <label><input type="checkbox" id="cfgEnabled" checked onchange="saveConfig()"> Aplikasi aktif (global)</label>
+      <p style="color:var(--muted);font-size:0.85rem;margin:8px 0 16px">
+        Jika dimatikan, semua device akan dipaksa logout.
+      </p>
+      <label>URL config yang dibaca aplikasi (raw GitHub / Pages)</label>
+      <input type="text" id="cfgUrl" value="https://raw.githubusercontent.com/USERNAME/REPO/main/config.json" placeholder="https://raw.githubusercontent.com/...">
+      <p style="color:var(--muted);font-size:0.8rem;margin-bottom:12px">
+        Ganti USERNAME/REPO dengan repo GitHub Pages kamu. Aplikasi akan fetch file ini setiap beberapa menit.
+      </p>
+      <button onclick="exportJson()">Export config.json</button>
+      <button class="secondary" onclick="copyJson()">Salin JSON</button>
+      <button class="secondary" onclick="downloadJson()">Download config.json</button>
+      <pre id="jsonPreview" style="margin-top:16px"></pre>
+      <h3 style="margin-top:20px;font-size:1rem">Cara deploy ke GitHub</h3>
+      <ol style="color:var(--muted);font-size:0.9rem;padding-left:20px;margin-top:8px">
+        <li>Buat repo baru (public) di GitHub, contoh: <code>autoanswer-control</code></li>
+        <li>Upload file <code>config.json</code> hasil export ke branch main</li>
+        <li>Aktifkan GitHub Pages (Settings → Pages → Deploy from main)</li>
+        <li>Atau pakai raw URL: <code>https://raw.githubusercontent.com/USER/REPO/main/config.json</code></li>
+        <li>Masukkan URL tersebut di aplikasi (atau hardcode di AuthManager)</li>
+      </ol>
+    </div>
+
+    <!-- LOGS / IP -->
+    <div id="tab-logs" class="card hidden">
+      <h2>Log login & IP (manual)</h2>
+      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">
+        Karena GitHub Pages statis, log IP/lokasi harus dicatat manual atau aplikasi mengirim ke webhook. 
+        Di sini kamu bisa catat manual device yang dicurigai.
+      </p>
+      <div class="row">
+        <div>
+          <label>Device ID / IP</label>
+          <input type="text" id="logId" placeholder="device atau IP">
+        </div>
+        <div>
+          <label>Lokasi / Catatan</label>
+          <input type="text" id="logNote" placeholder="Jakarta / dicurigai">
+        </div>
+      </div>
+      <button onclick="addLog()">+ Catat</button>
+      <table id="logTable" style="margin-top:16px">
+        <thead><tr><th>Waktu</th><th>ID / IP</th><th>Catatan</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p style="margin-top:16px;font-size:0.85rem;color:var(--muted)">
+        Tip: Untuk cek IP publik, gunakan layanan seperti <a href="https://ipinfo.io" target="_blank">ipinfo.io</a> atau minta user kirimkan Device ID dari menu Settings aplikasi.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ADMIN_USER = "yannn_hd";
+const ADMIN_PASS = "anakbaik";
+const STORAGE_KEY = "aa_admin_v1";
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData();
+  } catch(e) { return defaultData(); }
+}
+function save(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  render();
+}
+function defaultData() {
+  return {
+    enabled: true,
+    devices: [],
+    blacklist: [],
+    logs: [],
+    configUrl: "https://raw.githubusercontent.com/USERNAME/REPO/main/config.json"
+  };
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function doLogin() {
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  if (u === ADMIN_USER && p === ADMIN_PASS) {
+    sessionStorage.setItem("aa_admin", "1");
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    render();
+  } else {
+    toast("Username atau password salah");
+  }
+}
+function doLogout() {
+  sessionStorage.removeItem("aa_admin");
+  location.reload();
+}
+
+function switchTab(btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  ["devices","blacklist","config","logs"].forEach(id => {
+    document.getElementById("tab-" + id).classList.toggle("hidden", id !== btn.dataset.tab);
+  });
+}
+
+function render() {
+  const d = load();
+  document.getElementById("statDevices").textContent = d.devices.length;
+  document.getElementById("statBlack").textContent = d.blacklist.length;
+  document.getElementById("statStatus").textContent = d.enabled ? "ON" : "OFF";
+  document.getElementById("statStatus").style.color = d.enabled ? "var(--green)" : "var(--red)";
+  document.getElementById("cfgEnabled").checked = d.enabled;
+  document.getElementById("cfgUrl").value = d.configUrl || "";
+
+  // devices
+  const dt = document.querySelector("#deviceTable tbody");
+  dt.innerHTML = d.devices.map((x,i) => `
+    <tr>
+      <td><code style="font-size:0.8rem">${esc(x.id)}</code></td>
+      <td>${esc(x.note||"-")}</td>
+      <td>${esc(x.added||"-")}</td>
+      <td><button class="danger" style="padding:4px 10px;font-size:0.8rem" onclick="removeDevice(${i})">Hapus</button>
+          <button class="secondary" style="padding:4px 10px;font-size:0.8rem" onclick="moveToBlack(${i})">Blacklist</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted)">Belum ada device</td></tr>`;
+
+  // blacklist
+  const bt = document.querySelector("#blackTable tbody");
+  bt.innerHTML = d.blacklist.map((x,i) => `
+    <tr>
+      <td><code style="font-size:0.8rem">${esc(x.id)}</code></td>
+      <td>${esc(x.reason||"-")}</td>
+      <td>${esc(x.added||"-")}</td>
+      <td><button class="secondary" style="padding:4px 10px;font-size:0.8rem" onclick="removeBlack(${i})">Hapus</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted)">Blacklist kosong</td></tr>`;
+
+  // logs
+  const lt = document.querySelector("#logTable tbody");
+  lt.innerHTML = d.logs.map((x,i) => `
+    <tr>
+      <td>${esc(x.time||"-")}</td>
+      <td><code style="font-size:0.8rem">${esc(x.id)}</code></td>
+      <td>${esc(x.note||"-")}</td>
+      <td><button class="secondary" style="padding:4px 10px;font-size:0.8rem" onclick="removeLog(${i})">Hapus</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted)">Belum ada log</td></tr>`;
+
+  updateJsonPreview();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function now() {
+  return new Date().toLocaleString("id-ID");
+}
+
+function addDevice() {
+  const id = document.getElementById("newDevId").value.trim();
+  const note = document.getElementById("newDevNote").value.trim();
+  if (!id) return toast("Isi Device ID");
+  const d = load();
+  if (d.devices.some(x => x.id === id)) return toast("Device sudah ada");
+  d.devices.push({ id, note, added: now() });
+  // auto remove from blacklist if present
+  d.blacklist = d.blacklist.filter(x => x.id !== id);
+  save(d);
+  document.getElementById("newDevId").value = "";
+  document.getElementById("newDevNote").value = "";
+  toast("Device ditambahkan");
+}
+
+function removeDevice(i) {
+  const d = load();
+  d.devices.splice(i,1);
+  save(d);
+  toast("Device dihapus");
+}
+
+function moveToBlack(i) {
+  const d = load();
+  const item = d.devices[i];
+  d.devices.splice(i,1);
+  if (!d.blacklist.some(x => x.id === item.id)) {
+    d.blacklist.push({ id: item.id, reason: "Dari daftar device", added: now() });
+  }
+  save(d);
+  toast("Dipindah ke blacklist");
+}
+
+function addBlacklist() {
+  const id = document.getElementById("newBlackId").value.trim();
+  const reason = document.getElementById("newBlackReason").value.trim();
+  if (!id) return toast("Isi Device ID");
+  const d = load();
+  if (d.blacklist.some(x => x.id === id)) return toast("Sudah di blacklist");
+  d.blacklist.push({ id, reason, added: now() });
+  d.devices = d.devices.filter(x => x.id !== id);
+  save(d);
+  document.getElementById("newBlackId").value = "";
+  document.getElementById("newBlackReason").value = "";
+  toast("Ditambahkan ke blacklist");
+}
+
+function removeBlack(i) {
+  const d = load();
+  d.blacklist.splice(i,1);
+  save(d);
+  toast("Dihapus dari blacklist");
+}
+
+function addLog() {
+  const id = document.getElementById("logId").value.trim();
+  const note = document.getElementById("logNote").value.trim();
+  if (!id) return toast("Isi ID / IP");
+  const d = load();
+  d.logs.unshift({ id, note, time: now() });
+  if (d.logs.length > 50) d.logs.length = 50;
+  save(d);
+  document.getElementById("logId").value = "";
+  document.getElementById("logNote").value = "";
+  toast("Log dicatat");
+}
+
+function removeLog(i) {
+  const d = load();
+  d.logs.splice(i,1);
+  save(d);
+}
+
+function saveConfig() {
+  const d = load();
+  d.enabled = document.getElementById("cfgEnabled").checked;
+  d.configUrl = document.getElementById("cfgUrl").value.trim();
+  save(d);
+  toast("Config disimpan");
+}
+
+function buildExport() {
+  const d = load();
+  return {
+    enabled: d.enabled,
+    allowed_devices: d.devices.map(x => x.id),
+    blacklist: d.blacklist.map(x => x.id),
+    updated: new Date().toISOString(),
+    note: "Generated by Auto Answer Admin Panel"
+  };
+}
+
+function updateJsonPreview() {
+  document.getElementById("jsonPreview").textContent = JSON.stringify(buildExport(), null, 2);
+}
+
+function exportJson() {
+  updateJsonPreview();
+  toast("JSON diperbarui di bawah");
+}
+
+function copyJson() {
+  const t = JSON.stringify(buildExport(), null, 2);
+  navigator.clipboard.writeText(t).then(() => toast("JSON disalin")).catch(() => toast("Gagal salin"));
+}
+
+function downloadJson() {
+  const t = JSON.stringify(buildExport(), null, 2);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t], {type:"application/json"}));
+  a.download = "config.json";
+  a.click();
+  toast("config.json diunduh");
+}
+
+// auto login if session
+if (sessionStorage.getItem("aa_admin") === "1") {
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  render();
+}
+
+// enter key
+document.getElementById("loginPass").addEventListener("keydown", e => {
+  if (e.key === "Enter") doLogin();
+});
+</script>
+</body>
+</html>
