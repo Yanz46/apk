@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -16,6 +17,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -32,6 +36,7 @@ import java.util.concurrent.Executors;
  *   blacklist/{deviceId} = { reason, addedAt }
  *   settings = { enabled, maxDevices }
  *   devices/{deviceId} = { username, ip, location, lastSeen }
+ *   apikeys/{id} = { provider: "groq"|"gemini", label, key, active, addedAt }
  */
 public final class AuthManager {
 
@@ -40,6 +45,11 @@ public final class AuthManager {
 
     // Firebase Realtime Database
     private static final String DB_URL = "https://vault-929d6-default-rtdb.firebaseio.com";
+
+    // Cache API key dari admin panel (SharedPreferences "cfg")
+    private static final String KEY_GROQ = "remote_groq_keys";
+    private static final String KEY_GEMINI = "remote_gemini_keys";
+    private static final String KEY_SYNC_AT = "remote_keys_at";
 
     private static final long CHECK_INTERVAL_MS = 5 * 60 * 1000L; // 5 menit
 
@@ -157,6 +167,9 @@ public final class AuthManager {
                     deviceInfo.put("deviceId", deviceId);
                     putJson(DB_URL + "/devices/" + urlEncode(deviceId) + ".json", deviceInfo);
 
+                    // 6. Ambil API key dari admin panel (best effort)
+                    try { fetchApiKeys(app); } catch (Exception ignored) {}
+
                     postResult(cb, true, "Login berhasil");
 
                 } catch (Exception e) {
@@ -171,6 +184,8 @@ public final class AuthManager {
         prefs(c).edit()
                 .putBoolean("auth_logged", false)
                 .remove("auth_user")
+                .remove(KEY_GROQ)
+                .remove(KEY_GEMINI)
                 .apply();
     }
 
@@ -178,6 +193,8 @@ public final class AuthManager {
         prefs(c).edit()
                 .putBoolean("auth_logged", false)
                 .putString("auth_block_reason", reason != null ? reason : "Diblokir oleh admin")
+                .remove(KEY_GROQ)
+                .remove(KEY_GEMINI)
                 .apply();
     }
 
@@ -248,6 +265,9 @@ public final class AuthManager {
                 deviceInfo.put("deviceId", deviceId);
                 putJson(DB_URL + "/devices/" + urlEncode(deviceId) + ".json", deviceInfo);
 
+                // Perbarui API key dari admin panel
+                try { fetchApiKeys(app); } catch (Exception e) { Log.w(TAG, "sync keys: " + e.getMessage()); }
+
                 prefs(app).edit().putLong("auth_last_check", System.currentTimeMillis()).apply();
                 postCheck(cb, true, "OK");
 
@@ -271,6 +291,96 @@ public final class AuthManager {
                 main.postDelayed(this, CHECK_INTERVAL_MS);
             }
         });
+    }
+
+    // ===================== API KEY DARI ADMIN PANEL =====================
+
+    public interface SyncCallback {
+        void onResult(boolean ok, String message);
+    }
+
+    /** Ambil daftar API key aktif dari Firebase (apikeys/) lalu simpan di cache lokal. Dipanggil di thread background. */
+    private static void fetchApiKeys(Context app) throws Exception {
+        JSONObject all = getJson(DB_URL + "/apikeys.json");
+        ArrayList<String> ids = new ArrayList<String>();
+        if (all != null) {
+            Iterator<String> it = all.keys();
+            while (it.hasNext()) ids.add(it.next());
+            Collections.sort(ids); // urutan stabil supaya pembagian key antar perangkat konsisten
+        }
+        JSONArray groq = new JSONArray();
+        JSONArray gemini = new JSONArray();
+        for (String id : ids) {
+            JSONObject o = all.optJSONObject(id);
+            if (o == null) continue;
+            if (!o.optBoolean("active", true)) continue;
+            String key = o.optString("key", "").trim();
+            if (key.length() == 0) continue;
+            String prov = o.optString("provider", "").trim().toLowerCase();
+            if (prov.equals("groq")) groq.put(key);
+            else if (prov.equals("gemini")) gemini.put(key);
+        }
+        prefs(app).edit()
+                .putString(KEY_GROQ, groq.toString())
+                .putString(KEY_GEMINI, gemini.toString())
+                .putLong(KEY_SYNC_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    /** Sinkronkan API key sekarang (async). Hasil dikirim ke main thread. */
+    public static void syncApiKeys(final Context c, final SyncCallback cb) {
+        final Context app = c.getApplicationContext();
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                String err = null;
+                try {
+                    fetchApiKeys(app);
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                    Log.w(TAG, "syncApiKeys failed: " + err);
+                }
+                if (cb == null) return;
+                final boolean ok = err == null;
+                final String msg = ok ? "OK" : err;
+                main.post(new Runnable() {
+                    @Override public void run() { cb.onResult(ok, msg); }
+                });
+            }
+        });
+    }
+
+    private static String pick(Context c, String prefKey) {
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(prefKey, "[]"));
+            int n = arr.length();
+            if (n == 0) return "";
+            // tiap perangkat memakai satu key tetap -> beban terbagi rata
+            int idx = Math.abs(getDeviceId(c).hashCode() % n);
+            return arr.optString(idx, "").trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static String getGroqKey(Context c) {
+        return pick(c, KEY_GROQ);
+    }
+
+    public static String getGeminiKey(Context c) {
+        return pick(c, KEY_GEMINI);
+    }
+
+    public static int getKeyCount(Context c, boolean groq) {
+        try {
+            return new JSONArray(prefs(c).getString(groq ? KEY_GROQ : KEY_GEMINI, "[]")).length();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public static long getKeysSyncedAt(Context c) {
+        return prefs(c).getLong(KEY_SYNC_AT, 0L);
     }
 
     // ===================== HTTP HELPERS =====================
