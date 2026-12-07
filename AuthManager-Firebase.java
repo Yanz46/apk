@@ -199,14 +199,16 @@ public final class AuthManager {
     public static void checkRemoteAsync(final Context c, final CheckCallback cb) {
         final Context app = c.getApplicationContext();
         if (!isLoggedIn(app)) {
-            if (cb != null) main.post(() -> cb.onResult(false, "Belum login"));
+            if (cb != null) main.post(new Runnable() {
+                @Override public void run() { cb.onResult(false, "Belum login"); }
+            });
             return;
         }
 
         final String user = getLoggedUsername(app);
         final String deviceId = getDeviceId(app);
 
-        executor.execute(() -> {
+        executor.execute(new Runnable() { @Override public void run() {
             try {
                 // Global
                 JSONObject settings = getJson(DB_URL + "/settings.json");
@@ -254,7 +256,7 @@ public final class AuthManager {
                 // Offline → jangan force logout
                 postCheck(cb, true, "Offline, skip check");
             }
-        });
+        }});
     }
 
     /** Mulai pengecekan berkala */
@@ -356,11 +358,15 @@ public final class AuthManager {
 
     private static void postResult(final LoginCallback cb, final boolean success, final String msg) {
         if (cb == null) return;
-        main.post(() -> cb.onResult(success, msg));
+        main.post(new Runnable() {
+            @Override public void run() { cb.onResult(success, msg); }
+        });
     }
 
     private static void postCheck(final CheckCallback cb, final boolean allowed, final String msg) {
         if (cb == null) return;
-        main.post(() -> cb.onResult(allowed, msg));
+        main.post(new Runnable() {
+            @Override public void run() { cb.onResult(allowed, msg); }
+        });
     }
 }
