@@ -184,6 +184,7 @@
         <button class="tab active" data-tab="users" onclick="switchTab(this)">Users</button>
         <button class="tab" data-tab="devices" onclick="switchTab(this)">Devices & IP</button>
         <button class="tab" data-tab="blacklist" onclick="switchTab(this)">Blacklist</button>
+        <button class="tab" data-tab="apikeys" onclick="switchTab(this)">API Key</button>
         <button class="tab" data-tab="settings" onclick="switchTab(this)">Pengaturan</button>
       </div>
 
@@ -270,6 +271,50 @@
             <tr><td colspan="4" class="empty">Blacklist kosong</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- ========== TAB API KEY ========== -->
+      <div id="tab-apikeys" class="card hidden">
+        <h2>API Key AI</h2>
+        <p style="color:var(--muted);font-size:0.85rem;margin-bottom:14px">
+          Aplikasi mengambil API key dari sini secara otomatis (diperbarui tiap beberapa menit). Groq dipakai lebih dulu, Gemini sebagai cadangan.
+          Kalau ada beberapa key aktif untuk satu provider, tiap perangkat memakai salah satunya sehingga beban terbagi.
+        </p>
+
+        <div class="row">
+          <div>
+            <label>Provider</label>
+            <select id="apiProvider">
+              <option value="groq">Groq (utama)</option>
+              <option value="gemini">Gemini (cadangan)</option>
+            </select>
+          </div>
+          <div>
+            <label>Nama / Label</label>
+            <input type="text" id="apiLabel" placeholder="Contoh: Groq akun 1" autocomplete="off">
+          </div>
+        </div>
+        <label>API Key</label>
+        <input type="password" id="apiKeyValue" placeholder="Tempel API key di sini" autocomplete="new-password" spellcheck="false">
+        <button onclick="addApiKey()">+ Tambah API Key</button>
+
+        <div style="overflow-x:auto">
+        <table style="margin-top:20px">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Label</th>
+              <th>Key</th>
+              <th>Status</th>
+              <th>Ditambahkan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="apikeysTableBody">
+            <tr><td colspan="6" class="empty">Belum ada API key</td></tr>
+          </tbody>
+        </table>
+        </div>
       </div>
 
       <!-- ========== TAB SETTINGS ========== -->
@@ -369,6 +414,7 @@
     // ===================== STATE =====================
     let currentUser = null;
     let usersData = {};
+    let apikeysData = {};
     let devicesData = {};
     let blacklistData = {};
     let settingsData = { enabled: true, maxDevices: 1 };
@@ -446,6 +492,13 @@
         blacklistData = snap.val() || {};
         renderBlacklist();
         updateStats();
+      });
+
+      db.ref("apikeys").on("value", (snap) => {
+        apikeysData = snap.val() || {};
+        renderApiKeys();
+      }, (err) => {
+        toast("Tidak bisa membaca API key: " + err.message);
       });
 
       db.ref("settings").on("value", (snap) => {
@@ -551,6 +604,86 @@
           <td><button class="secondary" onclick="removeBlacklist('${esc(deviceId)}')">Hapus</button></td>
         </tr>`;
       }).join("");
+    }
+
+    function maskKey(k) {
+      k = String(k || "");
+      if (k.length <= 10) return "••••••";
+      return k.slice(0, 4) + "••••••" + k.slice(-4);
+    }
+
+    function renderApiKeys() {
+      const tbody = document.getElementById("apikeysTableBody");
+      const list = Object.entries(apikeysData).sort((a, b) => (b[1].addedAt || 0) - (a[1].addedAt || 0));
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Belum ada API key</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(([id, k]) => {
+        const on = k.active !== false;
+        const time = k.addedAt ? new Date(k.addedAt).toLocaleString("id-ID") : "-";
+        const prov = k.provider === "groq" ? "Groq" : (k.provider === "gemini" ? "Gemini" : esc(k.provider || "?"));
+        return `<tr>
+          <td><span class="badge ${k.provider === "groq" ? "ok" : "gray"}">${prov}</span></td>
+          <td>${esc(k.label || "-")}</td>
+          <td><code>${esc(maskKey(k.key))}</code></td>
+          <td><span class="badge ${on ? "ok" : "bad"}">${on ? "Aktif" : "Nonaktif"}</span></td>
+          <td style="font-size:0.8rem">${time}</td>
+          <td><div class="actions">
+            <button class="${on ? "warning" : "success"}" onclick="toggleApiKey('${esc(id)}')">${on ? "Nonaktifkan" : "Aktifkan"}</button>
+            <button class="danger" onclick="deleteApiKey('${esc(id)}')">Hapus</button>
+          </div></td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function addApiKey() {
+      const provider = document.getElementById("apiProvider").value;
+      const label = document.getElementById("apiLabel").value.trim();
+      const key = document.getElementById("apiKeyValue").value.trim();
+      if (!key) {
+        toast("Isi API key");
+        return;
+      }
+      if (provider === "groq" && !key.startsWith("gsk_") && !confirm("Key Groq biasanya diawali gsk_. Tetap simpan?")) return;
+      try {
+        await db.ref("apikeys").push({
+          provider: provider,
+          label: label || (provider === "groq" ? "Groq" : "Gemini"),
+          key: key,
+          active: true,
+          addedAt: Date.now(),
+          addedBy: currentUser.email
+        });
+        document.getElementById("apiLabel").value = "";
+        document.getElementById("apiKeyValue").value = "";
+        toast("API key ditambahkan");
+      } catch (e) {
+        toast("Gagal: " + e.message);
+      }
+    }
+
+    async function toggleApiKey(id) {
+      const k = apikeysData[id];
+      if (!k) return;
+      try {
+        await db.ref("apikeys/" + id + "/active").set(k.active === false);
+        toast(k.active === false ? "API key diaktifkan" : "API key dinonaktifkan");
+      } catch (e) {
+        toast("Gagal: " + e.message);
+      }
+    }
+
+    async function deleteApiKey(id) {
+      if (!confirm("Hapus API key ini? Aplikasi tidak akan memakainya lagi.")) return;
+      try {
+        await db.ref("apikeys/" + id).remove();
+        toast("API key dihapus");
+      } catch (e) {
+        toast("Gagal: " + e.message);
+      }
     }
 
     // ===================== USER CRUD =====================
@@ -726,7 +859,7 @@
     function switchTab(btn) {
       document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
       btn.classList.add("active");
-      ["users", "devices", "blacklist", "settings"].forEach(id => {
+      ["users", "devices", "blacklist", "apikeys", "settings"].forEach(id => {
         document.getElementById("tab-" + id).classList.toggle("hidden", id !== btn.dataset.tab);
       });
     }
