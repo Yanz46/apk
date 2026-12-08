@@ -112,7 +112,7 @@ code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);b
     <div class="card stat hov in" style="--i:4"><div class="num" id="sO">0</div><div class="lbl">Online 24 jam</div></div>
   </div>
   <div class="tabs in" id="tabs" style="--i:5"><div class="ind" id="ind"></div>
-    <button class="tab on" data-t="users">Users</button><button class="tab" data-t="ann">Pengumuman</button><button class="tab" data-t="devices">Devices &amp; IP</button><button class="tab" data-t="black">Blacklist</button><button class="tab" data-t="keys">API Key</button><button class="tab" data-t="set">Pengaturan</button>
+    <button class="tab on" data-t="users">Users</button><button class="tab" data-t="ann">Pengumuman</button><button class="tab" data-t="devices">Devices &amp; IP</button><button class="tab" data-t="black">Blacklist</button><button class="tab" data-t="keys">API Key</button><button class="tab" data-t="set">Pengaturan</button><button class="tab hidden" id="tabAdmin" data-t="admin">Admin</button>
   </div>
 
   <div id="p-users" class="card pane">
@@ -149,6 +149,12 @@ code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);b
     <button data-act="addKey">+ Tambah key</button>
     <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Provider</th><th>Label</th><th>Key</th><th>Status</th><th>Ditambahkan</th><th>Aksi</th></tr></thead><tbody id="tKeys"></tbody></table></div></div>
 
+  <div id="p-admin" class="card pane hidden"><h2>Kelola admin</h2>
+    <p class="sub" style="margin-bottom:14px">Hanya owner yang melihat tab ini. Admin yang ditambahkan bisa login memakai akun Google-nya.</p>
+    <div class="row"><div><label>Email Google admin</label><input id="adEmail" type="email" placeholder="teman@gmail.com" autocomplete="off"></div></div>
+    <button class="ok" data-act="addAdmin">+ Tambah admin</button>
+    <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Email</th><th>Peran</th><th>Ditambahkan</th><th>Aksi</th></tr></thead><tbody id="tAdmin"></tbody></table></div></div>
+
   <div id="p-set" class="card pane hidden"><h2>Pengaturan global</h2>
     <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.9rem;color:var(--tx)"><input type="checkbox" id="gOn" checked onchange="saveSet()"> Aplikasi aktif secara global</label>
     <p class="sub" style="margin:6px 0 18px">Jika dimatikan, semua user ditolak login.</p>
@@ -175,17 +181,23 @@ function toggleTheme(){const t=document.documentElement.dataset.theme==="dark"?"
 themeLabel();
 
 firebase.initializeApp({apiKey:"AIzaSyAoI5Orj0PZZ48W5G_C-Kgftp1wsBE5jAc",authDomain:"vault-929d6.firebaseapp.com",databaseURL:"https://vault-929d6-default-rtdb.firebaseio.com",projectId:"vault-929d6",storageBucket:"vault-929d6.firebasestorage.app",messagingSenderId:"622278528605",appId:"1:622278528605:web:52e3c6744fa44799d3c7b4",measurementId:"G-N43W66YPYW"});
-const ADMIN="narutoshipudhen97@gmail.com",auth=firebase.auth(),db=firebase.database();
-let me=null,users={},devs={},black={},keys={},anns={},started=false,annImg="";
+const OWNER="narutoshipudhen97@gmail.com",auth=firebase.auth(),db=firebase.database();
+let me=null,isOwner=false,users={},devs={},black={},keys={},anns={},admins={},started=false,annImg="";
+const akey=e=>String(e).trim().toLowerCase().replace(/\./g,",");
+async function isAdmin(email){email=(email||"").toLowerCase();if(email===OWNER)return true;
+  try{return (await db.ref("admins/"+akey(email)).get()).exists()}catch(e){return false}}
 
 function loginGoogle(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});$("btnGoogle").disabled=true;
-  auth.signInWithPopup(p).then(r=>{if((r.user.email||"").toLowerCase()!==ADMIN.toLowerCase()){auth.signOut();lerr("Akses ditolak. Hanya admin yang diizinkan.")}}).catch(e=>lerr(e.message||"Gagal login"))}
+  auth.signInWithPopup(p).catch(e=>lerr(e.message||"Gagal login"))}
 function lerr(m){const e=$("loginErr");e.textContent=m;e.style.display="block";$("btnGoogle").disabled=false}
-auth.onAuthStateChanged(u=>{
-  if(u&&(u.email||"").toLowerCase()===ADMIN.toLowerCase()){me=u;$("loginScreen").classList.add("hidden");$("dash").classList.remove("hidden");
-    $("aMail").textContent=u.email;$("aName").textContent=u.displayName||"Admin";$("av").textContent=(u.displayName||"A")[0].toUpperCase();
-    if(!started){started=true;listen()}moveInd()}
-  else{me=null;$("loginScreen").classList.remove("hidden");$("dash").classList.add("hidden");$("btnGoogle").disabled=false;if(u)auth.signOut()}});
+auth.onAuthStateChanged(async u=>{
+  if(!u){me=null;$("loginScreen").classList.remove("hidden");$("dash").classList.add("hidden");$("btnGoogle").disabled=false;return}
+  if(!(await isAdmin(u.email))){await auth.signOut();lerr("Akses ditolak. Akun ini belum terdaftar sebagai admin.");return}
+  me=u;isOwner=(u.email||"").toLowerCase()===OWNER;
+  $("loginScreen").classList.add("hidden");$("dash").classList.remove("hidden");$("loginErr").style.display="none";
+  $("aMail").textContent=u.email;$("aName").textContent=(u.displayName||"Admin")+(isOwner?" (Owner)":"");$("av").textContent=(u.displayName||"A")[0].toUpperCase();
+  $("tabAdmin").classList.toggle("hidden",!isOwner);
+  if(!started){started=true;listen()}moveInd()});
 
 function loading(id,cols){$(id).innerHTML=[1,2,3].map(()=>`<tr><td colspan="${cols}"><div class="skel"></div></td></tr>`).join("")}
 loading("tUsers",6);loading("tDev",6);loading("tBlack",4);loading("tKeys",6);
@@ -195,6 +207,7 @@ function listen(){
   db.ref("blacklist").on("value",s=>{black=s.val()||{};rBlack();stats()});
   db.ref("apikeys").on("value",s=>{keys=s.val()||{};rKeys()},e=>toast("Tidak bisa membaca API key: "+e.message));
   db.ref("announcements").on("value",s=>{anns=s.val()||{};rAnn()},e=>toast("Tidak bisa membaca pengumuman: "+e.message));
+  db.ref("admins").on("value",s=>{admins=s.val()||{};rAdmin()},()=>{});
   db.ref("settings").on("value",s=>{const v=s.val()||{enabled:true,maxDevices:1};$("gOn").checked=v.enabled!==false;$("gMax").value=v.maxDevices||1})}
 
 function count(el,to){const from=+el.textContent||0,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/700);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)}
@@ -220,6 +233,10 @@ function rAnn(){const l=Object.entries(anns).sort((a,b)=>(b[1].pinned?1:0)-(a[1]
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${a.pinned?'<span class="badge ok">Disematkan</span>':""}${a.active===false?'<span class="badge bad">Disembunyikan</span>':'<span class="badge g">Tayang</span>'}</div>
   <b>${esc(a.title||"(tanpa judul)")}</b><p>${esc(a.text||"")}</p><div class="sub" style="margin-bottom:10px">${fmt(a.createdAt)}</div>
   <div class="acts">${A("pinAnn",id,a.pinned?"Lepas":"Sematkan","s")}${A("hideAnn",id,a.active===false?"Tampilkan":"Sembunyikan","warn")}${A("delAnn",id,"Hapus","bad")}</div></div></div>`).join(""):'<div class="empty" style="grid-column:1/-1">Belum ada pengumuman</div>'}
+
+function rAdmin(){const l=Object.entries(admins).sort((a,b)=>(b[1].addedAt||0)-(a[1].addedAt||0));
+  $("tAdmin").innerHTML=`<tr><td data-label="Email"><b>${esc(OWNER)}</b></td><td data-label="Peran"><span class="badge ok">Owner</span></td><td data-label="Ditambahkan">-</td><td class="acts"></td></tr>`+
+  l.map(([k,a],i)=>`<tr style="--i:${i}"><td data-label="Email">${esc(a.email||k)}</td><td data-label="Peran"><span class="badge g">Admin</span></td><td data-label="Ditambahkan">${fmt(a.addedAt)}</td><td class="acts">${A("delAdmin",k,"Hapus","bad")}</td></tr>`).join("")}
 
 /* gambar: diperkecil di browser lalu disimpan sebagai data URL */
 $("aFile").addEventListener("change",e=>{const f=e.target.files[0];annImg="";$("prev").style.display="none";if(!f)return;
@@ -247,6 +264,10 @@ const acts={
     run(db.ref("apikeys").push({provider:pv,label:$("kLabel").value.trim()||(pv==="groq"?"Groq":"Gemini"),key:k,active:true,addedAt:Date.now(),addedBy:me.email}),"API key ditambahkan");$("kLabel").value="";$("kVal").value=""},
   toggleKey:id=>run(db.ref("apikeys/"+id+"/active").set(keys[id].active===false),"Status key diubah"),
   delKey(id){if(confirm("Hapus API key ini?"))run(db.ref("apikeys/"+id).remove(),"API key dihapus")},
+  addAdmin(){const e=$("adEmail").value.trim().toLowerCase();if(!/^[^\s@$#\[\]\/]+@[^\s@$#\[\]\/]+\.[^\s@$#\[\]\/]+$/.test(e))return toast("Email tidak valid");
+    if(e===OWNER)return toast("Itu akun owner");
+    run(db.ref("admins/"+akey(e)).set({email:e,addedAt:Date.now(),addedBy:me.email}),"Admin ditambahkan");$("adEmail").value=""},
+  delAdmin(k){if(confirm("Hapus admin ini?"))run(db.ref("admins/"+k).remove(),"Admin dihapus")},
   async addAnn(){const t=$("aTitle").value.trim(),x=$("aText").value.trim();if(!t&&!x&&!annImg)return toast("Isi judul, teks, atau gambar");
     $("aBtn").disabled=true;try{await db.ref("announcements").push({title:t,text:x,image:annImg||"",pinned:$("aPin").checked,active:true,createdAt:Date.now(),createdBy:me.email});toast("Pengumuman terbit");acts.clearAnn()}catch(e){toast("Gagal: "+e.message)}$("aBtn").disabled=false},
   clearAnn(){$("aTitle").value="";$("aText").value="";$("aFile").value="";$("aPin").checked=false;annImg="";$("prev").style.display="none"},
@@ -261,7 +282,7 @@ async function saveSet(){run(db.ref("settings").set({enabled:$("gOn").checked,ma
 function moveInd(){const t=document.querySelector(".tab.on"),i=$("ind");if(t&&t.offsetWidth){i.style.width=t.offsetWidth+"px";i.style.transform="translateX("+t.offsetLeft+"px)"}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
-  ["users","ann","devices","black","keys","set"].forEach(id=>{const p=$("p-"+id);p.classList.toggle("hidden",id!==b.dataset.t);if(id===b.dataset.t){p.style.animation="none";p.offsetHeight;p.style.animation=""}});moveInd()});
+  ["users","ann","devices","black","keys","set","admin"].forEach(id=>{const p=$("p-"+id);p.classList.toggle("hidden",id!==b.dataset.t);if(id===b.dataset.t){p.style.animation="none";p.offsetHeight;p.style.animation=""}});moveInd()});
 addEventListener("resize",moveInd);
 /* efek riak pada tombol */
 document.addEventListener("pointerdown",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),d=document.createElement("span");
