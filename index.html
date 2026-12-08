@@ -25,7 +25,7 @@ body{font:14px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shim{to{background-position:-200% 0}}
 @keyframes bob{50%{transform:translateY(-6px)}}
-.wrap{max-width:1080px;margin:0 auto;padding:22px 16px 90px}
+.wrap{max-width:1080px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))}
 .in{animation:up .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*60ms)}
 .hidden{display:none!important}
 h1{font-size:1.25rem;font-weight:700;letter-spacing:-.02em}
@@ -51,11 +51,11 @@ button.ok{background:var(--ok);box-shadow:none}button.bad{background:var(--bad);
 .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;display:grid;place-items:center;font-weight:700}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:16px}
 .stat{margin:0}.num{font-size:2rem;font-weight:700;letter-spacing:-.03em;line-height:1.1}.lbl{color:var(--mu);font-size:.76rem;margin-top:4px}
-.tabs{position:relative;display:flex;gap:2px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:14px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none;box-shadow:var(--sh)}
+.tabs{position:sticky;top:10px;z-index:20;display:flex;gap:2px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:14px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none;box-shadow:var(--sh)}
 .tabs::-webkit-scrollbar{display:none}
 .tab{background:none;color:var(--mu);box-shadow:none;margin:0;padding:8px 14px;white-space:nowrap;z-index:1;border-radius:10px}
 .tab:hover{transform:none;color:var(--tx)}.tab.on{color:#fff}
-.ind{position:absolute;top:4px;bottom:4px;left:0;border-radius:10px;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 60%,var(--ac2)));transition:transform .35s cubic-bezier(.3,1.2,.4,1),width .35s;box-shadow:0 4px 14px color-mix(in srgb,var(--ac) 35%,transparent)}
+.tabs .ind{position:absolute;top:4px;bottom:4px;left:0;border-radius:10px;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 60%,var(--ac2)));transition:transform .35s cubic-bezier(.3,1.2,.4,1),width .35s;box-shadow:0 4px 14px color-mix(in srgb,var(--ac) 35%,transparent)}
 .pane{animation:pop .4s cubic-bezier(.2,.8,.2,1) both}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.bar h2{margin:0}
 table{width:100%;border-collapse:collapse;font-size:.84rem}
@@ -66,7 +66,7 @@ tbody tr:hover{background:color-mix(in srgb,var(--ac) 6%,transparent)}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.72rem;font-weight:600}
 .badge.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.badge.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}.badge.g{background:var(--field);color:var(--mu)}
 code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);border:1px solid var(--bd);padding:1px 7px;border-radius:6px}
-.acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{padding:5px 11px;font-size:.74rem;margin:0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.acts button{padding:5px 11px;font-size:.74rem;margin:0}
 .empty{color:var(--mu);text-align:center;padding:28px 0}
 .row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:170px}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--field) 25%,var(--bd) 50%,var(--field) 75%);background-size:200% 100%;animation:shim 1.3s linear infinite}
@@ -79,22 +79,20 @@ code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);b
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .mbg{position:fixed;inset:0;background:rgba(10,12,20,.5);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:50;padding:16px;animation:fade .25s}
 @keyframes fade{from{opacity:0}}
-.modal{width:100%;max-width:420px;background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:24px;animation:pop .35s cubic-bezier(.3,1.3,.5,1)}
+.modal{width:100%;max-width:420px;max-height:92vh;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:24px;animation:pop .35s cubic-bezier(.3,1.3,.5,1)}
 .modal h3{margin-bottom:16px}.macts{display:flex;gap:8px}.macts button{flex:1;margin:0}
 .login{max-width:380px;margin:12vh auto 0;text-align:center}.login .card{padding:34px 28px}.login .logo{width:76px;height:76px;border-radius:20px;margin:0 auto 16px;animation:bob 4s ease-in-out infinite}
 .g{width:100%;background:#fff;color:#1f2937;border:1px solid var(--bd);margin:22px 0 0;padding:12px;box-shadow:none}.g img{width:18px}
-.fab{position:fixed;top:12px;right:12px;z-index:60;margin:0;padding:8px 13px;background:var(--card);color:var(--tx);border:1px solid var(--bd);box-shadow:var(--sh);backdrop-filter:blur(10px)}
-@media(max-width:720px){.wrap{padding:60px 12px 80px}thead{display:none}tr{display:block;padding:10px 0;border-bottom:1px solid var(--bd)}td{display:flex;justify-content:space-between;gap:12px;border:0;padding:5px 0;text-align:right}td::before{content:attr(data-label);color:var(--mu);font-size:.74rem;text-align:left}td.acts{justify-content:flex-end}}
+@media(max-width:720px){.wrap{padding:16px 12px 80px}.card{padding:16px;border-radius:14px}.top{flex-direction:column;align-items:stretch}.me{justify-content:space-between;flex-wrap:wrap}.me>div:nth-child(2){flex:1;min-width:0}#aMail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stats{grid-template-columns:repeat(2,1fr);gap:10px}.num{font-size:1.6rem}.row>*{min-width:100%}.bar button{width:100%}thead{display:none}tr{display:block;padding:10px 0;border-bottom:1px solid var(--bd)}td{display:flex;justify-content:space-between;gap:12px;border:0;padding:5px 0;text-align:right}td::before{content:attr(data-label);color:var(--mu);font-size:.74rem;text-align:left}td.acts{justify-content:flex-end;padding-top:8px}.grid{grid-template-columns:1fr}.login{margin-top:8vh}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <div class="blob b1"></div><div class="blob b2"></div>
-<button class="fab s" id="themeBtn" onclick="toggleTheme()">Tema</button>
 <div class="wrap">
 
 <div id="loginScreen" class="login">
-  <div class="card in"><div class="logo"></div><h1>FLUX AI</h1><p class="sub">Admin Panel &middot; Control Center</p>
+  <div class="card in" style="position:relative"><button class="s tbtn" style="position:absolute;top:14px;right:14px;margin:0;padding:6px 12px" onclick="toggleTheme()"></button><div class="logo"></div><h1>FLUX AI</h1><p class="sub">Admin Panel &middot; Control Center</p>
   <p class="sub" style="margin-top:10px">Hanya admin terdaftar yang dapat masuk</p>
   <button class="g" id="btnGoogle" onclick="loginGoogle()"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Masuk dengan Google</button>
   <p id="loginErr" style="color:var(--bad);font-size:.84rem;margin-top:14px;display:none"></p></div>
@@ -103,7 +101,7 @@ code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);b
 <div id="dash" class="hidden">
   <div class="top in">
     <div class="brand"><div class="logo"></div><div><h1>FLUX AI</h1><p class="sub">Kelola user, device, pengumuman &amp; keamanan</p></div></div>
-    <div class="me"><div class="av" id="av">A</div><div><div id="aName" style="font-weight:600">Admin</div><div id="aMail" class="sub"></div></div><button class="s" style="margin:0 0 0 8px" onclick="auth.signOut()">Keluar</button></div>
+    <div class="me"><div class="av" id="av">A</div><div><div id="aName" style="font-weight:600">Admin</div><div id="aMail" class="sub"></div></div><button class="s tbtn" style="margin:0 0 0 8px" onclick="toggleTheme()"></button><button class="s" style="margin:0 0 0 6px" onclick="auth.signOut()">Keluar</button></div>
   </div>
   <div class="stats">
     <div class="card stat hov in" style="--i:1"><div class="num" id="sU">0</div><div class="lbl">Total user</div></div>
@@ -176,7 +174,7 @@ code{font:.76rem ui-monospace,Menlo,Consolas,monospace;background:var(--field);b
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=t=>t?new Date(t).toLocaleString("id-ID"):"-";
-function themeLabel(){$("themeBtn").textContent=document.documentElement.dataset.theme==="dark"?"Terang":"Gelap"}
+function themeLabel(){const d=document.documentElement.dataset.theme==="dark";document.querySelectorAll(".tbtn").forEach(b=>b.textContent=d?"Terang":"Gelap")}
 function toggleTheme(){const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("flux_theme",t)}catch(e){}themeLabel()}
 themeLabel();
 
